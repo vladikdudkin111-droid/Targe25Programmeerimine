@@ -1,40 +1,57 @@
-using TARge25Shop.Core.Dto;
-
-namespace TARge25Shop.Models.Cocktail
+﻿namespace TARge25Shop.Models.Cocktail
 {
-    // ViewModel sisaldab kõiki andmeid, mida Razor-vaade peab kuvama.
     public class CocktailViewModel
     {
-        // Kasutaja sisestatud otsingutekst.
-        public string Search { get; set; } = "";
-        // Valitud algustäht; algväärtus on A.
-        public string Letter { get; set; } = "A";
-        // Näitab, kas kuvatakse otsingutulemusi või tähestikukataloogi.
-        public bool IsSearchResult { get; set; }
-        // Tähed A–Z kataloogi navigeerimiseks.
-        public string Letters => "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-        // API-st saadud kokteilid, mida lehel kaardikestena kuvatakse.
-        public List<CocktailDto> Drinks { get; set; } = new();
-
-        // Koostame koostisosad ja kogused API vastusest.
-        public static List<string> GetIngredients(CocktailDto drink)
-        {
-            var ingredients = new List<string>();
-            // Reflection võimaldab järjest lugeda välju 1 kuni 15.
-            var type = typeof(CocktailDto);
-            for (int i = 1; i <= 15; i++)
-            {
-                var ingredient = type.GetProperty($"StrIngredient{i}")?.GetValue(drink) as string;
-                var measure = type.GetProperty($"StrMeasure{i}")?.GetValue(drink) as string;
-                // Tühje koostisosi ei lisata nimekirja.
-                if (!string.IsNullOrWhiteSpace(ingredient))
-                {
-                    ingredients.Add(string.IsNullOrWhiteSpace(measure)
-                        ? ingredient
-                        : $"{measure.Trim()} {ingredient}");
-                }
-            }
-            return ingredients;
-        }
+        public string IdDrink { get; set; }
+        public string StrDrink { get; set; }
+        public string StrDrinkAlternate { get; set; }
+        public string StrTags { get; set; }
+        public string StrVideo { get; set; }
+        public string StrCategory { get; set; }
+        public string StrIBA { get; set; }
+        public string StrAlcoholic { get; set; }
+        public string StrGlass { get; set; }
+        public string StrInstructions { get; set; }
+        public string StrInstructionsES { get; set; }
+        public string StrInstructionsDE { get; set; }
+        public string StrInstructionsFR { get; set; }
+        public string StrInstructionsIT { get; set; }
+        public string StrInstructionsZHHANS { get; set; }
+        public string StrInstructionsZHHANT { get; set; }
+        public string StrDrinkThumb { get; set; }
+        public string StrIngredient1 { get; set; }
+        public string StrIngredient2 { get; set; }
+        public string StrIngredient3 { get; set; }
+        public string StrIngredient4 { get; set; }
+        public string StrIngredient5 { get; set; }
+        public string StrIngredient6 { get; set; }
+        public string StrIngredient7 { get; set; }
+        public string StrIngredient8 { get; set; }
+        public string StrIngredient9 { get; set; }
+        public string StrIngredient10 { get; set; }
+        public string StrIngredient11 { get; set; }
+        public string StrIngredient12 { get; set; }
+        public string StrIngredient13 { get; set; }
+        public string StrIngredient14 { get; set; }
+        public string StrIngredient15 { get; set; }
+        public string StrMeasure1 { get; set; }
+        public string StrMeasure2 { get; set; }
+        public string StrMeasure3 { get; set; }
+        public string StrMeasure4 { get; set; }
+        public string StrMeasure5 { get; set; }
+        public string StrMeasure6 { get; set; }
+        public string StrMeasure7 { get; set; }
+        public string StrMeasure8 { get; set; }
+        public string StrMeasure9 { get; set; }
+        public string StrMeasure10 { get; set; }
+        public string StrMeasure11 { get; set; }
+        public string StrMeasure12 { get; set; }
+        public string StrMeasure13 { get; set; }
+        public string StrMeasure14 { get; set; }
+        public string StrMeasure15 { get; set; }
+        public string StrImageSource { get; set; }
+        public string StrImageAttribution { get; set; }
+        public string StrCreativeCommonsConfirmed { get; set; }
+        public string DateModified { get; set; }
     }
 }

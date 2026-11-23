@@ -1,11 +1,13 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using TARge25Shop.Core.Domain;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
 
 
 namespace TARge25Shop.Data
 {
     //nimetasime classi TARge25ShopContext, mis pärib DbContext klassi
-    public class TARge25ShopContext : DbContext
+    public class TARge25ShopContext : IdentityDbContext<ApplicationUser>
     {
         //tegime konteksti, mis pärib DbContext klassi
         public TARge25ShopContext(DbContextOptions<TARge25ShopContext> options)
@@ -13,9 +15,11 @@ namespace TARge25Shop.Data
 
 
         //vaja lisada dbSet, mis on seotud meie domain klassiga Spaceship
-        public DbSet<Spaceship> Spaceships { get; set; } = null!;
-        public DbSet<FileToApi> FileToApis { get; set; } = null!;
-        public DbSet<RealEstate> RealEstates { get; set; } = null!;
-        public DbSet<FileToDatabase> FileToDatabases { get; set; } = null!;
+        public DbSet<Spaceship> Spaceships { get; set; }
+        public DbSet<FileToApi> FileToApis { get; set; }
+        public DbSet<RealEstate> RealEstates { get; set; }
+        public DbSet<FileToDatabase> FileToDatabases { get; set; }
+
+        //public DbSet<IdentityRole> ApplicationUsers { get; set; }
     }
 }

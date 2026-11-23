@@ -1,72 +1,77 @@
-@model TARge25Shop.Models.Spaceship.SpaceshipCreateUpdateViewModel
-@{
-    ViewData["Title"] = Model.Id.HasValue ? "Update" : "Create";
-}
-<h1>@ViewData["Title"]</h1>
+﻿@model TARge25Shop.Models.Spaceship.SpaceshipCreateUpdateViewModel
 
-@* Põhivorm saadab muudetavad väljad ja valitud uued failid. *@
-<form asp-controller="Spaceship" asp-action="@(Model.Id.HasValue ? "Update" : "Create")"
-      method="post" enctype="multipart/form-data" asp-antiforgery="true">
+@if (Model.Id.HasValue)
+{
+    <h1>
+        Update
+    </h1>
+}
+else
+{
+    <h1>
+        Create
+    </h1>
+}
+
+<form method="post" enctype="multipart/form-data">
     <input asp-for="Id" type="hidden" />
-    <div asp-validation-summary="All" class="text-danger"></div>
-    <div class="form-group row mb-3">
+    <input asp-for="CreatedAt" type="hidden" />
+    <input asp-for="UpdatedAt" type="hidden" />
+
+    <div class="form-group row">
         <label asp-for="Name" class="col-sm-2 col-form-label"></label>
         <div class="col-sm-10">
             <input asp-for="Name" class="form-control" />
-            <span asp-validation-for="Name" class="text-danger"></span>
         </div>
     </div>
-    <div class="form-group row mb-3">
+
+    <div class="form-group row">
         <label asp-for="ShipType" class="col-sm-2 col-form-label"></label>
         <div class="col-sm-10">
             <input asp-for="ShipType" class="form-control" />
-            <span asp-validation-for="ShipType" class="text-danger"></span>
         </div>
     </div>
-    <div class="form-group row mb-3">
+
+    <div class="form-group row">
         <label asp-for="Crew" class="col-sm-2 col-form-label"></label>
         <div class="col-sm-10">
-            <input asp-for="Crew" type="number" step="1" min="0" class="form-control" />
-            <span asp-validation-for="Crew" class="text-danger"></span>
+            <input asp-for="Crew" class="form-control" />
         </div>
     </div>
-    <div class="form-group row mb-3">
+
+    <div class="form-group row">
         <label asp-for="EnginePower" class="col-sm-2 col-form-label"></label>
         <div class="col-sm-10">
-            <input asp-for="EnginePower" type="number" step="1" min="0" class="form-control" />
-            <span asp-validation-for="EnginePower" class="text-danger"></span>
+            <input asp-for="EnginePower" class="form-control" />
         </div>
     </div>
 
-    <div class="form-group mb-3">
-        <label asp-for="Files"></label>
-        <input asp-for="Files" multiple type="file" accept=".jpg,.jpeg,.png,.gif,.webp" class="form-control" />
-        <span asp-validation-for="Files" class="text-danger"></span>
-        <div class="form-text">JPG, PNG, GIF või WEBP. Kuni 5 uut pilti, igaüks kuni 5 MB.</div>
-        <div class="form-text">Olemasolevad pildid säilivad. Vormi vea järel vali uued failid uuesti.</div>
-    </div>
-    <button type="submit" class="btn btn-success">@(Model.Id.HasValue ? "Update" : "Create")</button>
-    <a asp-action="Index" class="btn btn-secondary">Back to List</a>
-</form>
-
-@* Eraldi POST-vorm ei saada pooleliolevaid muudatusi ega vaja põhivormi valideerimist. *@
-@if (Model.Image.Count > 0)
-{
-    <h2 class="mt-4">Images</h2>
-    <div class="row g-3">
-        @foreach (var image in Model.Image)
-        {
-            <div class="col-sm-6 col-lg-4">
-                <partial name="_Images" model="image" />
-                <form asp-controller="Spaceship" asp-action="RemoveImage" method="post" asp-antiforgery="true">
-                    <input type="hidden" name="id" value="@Model.Id" />
-                    <input type="hidden" name="imageId" value="@image.ImageId" />
-                    <button type="submit" class="btn btn-outline-danger mt-2">Remove Image</button>
-                </form>
+    <div class="form-group row">
+        <label asp-for="Files" class="col-sm-2 col-form-label"></label>
+        <div class="col-sm-5">
+            <div class="custom-file">
+                <input class="form-control" asp-for="Files" multiple type="file" />
             </div>
-        }
+        </div>
     </div>
-}
-@section Scripts {
-    <partial name="_ValidationScriptsPartial" />
-}
+
+
+    @foreach (var images in Model.Image)
+    {
+        <partial name="_Images" model="images"/>
+        <input  asp-action="removeImage" asp-controller="spaceship" asp-route-imageId="@images.ImageId" type="submit" class="btn btn-danger" value="Remove Image"/>
+    }
+    <hr />
+    <br />
+
+    @if (Model.Id.HasValue)
+    {
+        <input asp-action="update" asp-controller="spaceship" type="submit" class="btn btn-success" value="Update" />
+    }
+    else
+    {
+        <input asp-action="create" asp-controller="spaceship" type="submit" class="btn btn-success" value="Create" />
+    }
+
+    <a asp-action="Index" asp-controller="spaceship" class="btn btn-secondary">Back to List</a>
+</form>

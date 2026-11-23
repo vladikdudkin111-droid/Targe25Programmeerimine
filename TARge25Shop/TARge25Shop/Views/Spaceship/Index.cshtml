@@ -1,11 +1,11 @@
-@model IEnumerable<TARge25Shop.Models.Spaceship.SpaceshipIndexViewModel>
+﻿@model IEnumerable<TARge25Shop.Models.Spaceship.SpaceshipIndexViewModel>
 
 <div>
     <a asp-action="create" asp-controller="spaceship" type="submit" class="btn btn-primary">Create</a>
 </div>
 
 @{
-    int rowNumber = 1;
+    short rowNumber = 1;
 }
 
 
@@ -25,10 +25,6 @@
             </tr>
         </thead>
         <tbody>
-            @if (!Model.Any())
-            {
-                <tr><td colspan="6">No records yet. Select Create to add one.</td></tr>
-            }
             @foreach (var spaceship in Model)
             {
                 <tr>

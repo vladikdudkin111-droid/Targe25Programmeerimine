@@ -1,13 +1,10 @@
-@model TARge25Shop.Models.Spaceship.ImageViewModel
+﻿@model TARge25Shop.Models.Spaceship.ImageViewModel
+
 @{
-    // Kasutame salvestatud failinime, et moodustada wwwroot suhteline aadress.
-    var photoPath = "~/multipleFileUpload/" + Model.FilePath;
+    var photoPaths = "~/multipleFileUpload/" + (Model.FilePath ?? "noimage.jpg");
 }
-<div class="card">
-    @if (!string.IsNullOrEmpty(Model.FilePath))
-    {
-        <img src="@photoPath" asp-append-version="true" class="card-img-top"
-             alt="Spaceship image" style="max-height: 260px; object-fit: contain;" />
-    }
-    <div class="card-body"><p class="card-text text-break">@Model.FilePath</p></div>
+
+<div class="form-group row col-sm-4 offset-2">
+    <div>@Model.FilePath</div>
+    <img class="card-image-top" src="@photoPaths" asp-append-version="true"/>
 </div>

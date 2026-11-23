@@ -1,35 +1,29 @@
-using System.Text.Json.Serialization;
+﻿using System.Text.Json.Serialization;
+
 
 namespace TARge25Shop.Core.Dto
 {
     public class ChuckNorrisRootDto
     {
-        // Nalja kategooriad; nimekiri võib olla tühi.
         [JsonPropertyName("categories")]
-        public List<string> Categories { get; set; } = new();
+        public List<string> Categories { get; set; }
 
-        // Loomise aeg API algses tekstivormingus.
         [JsonPropertyName("created_at")]
-        public string CreatedAt { get; set; } = string.Empty;
+        public string CreatedAt { get; set; }
 
-        // Chuck Norrise ikooni aadress.
         [JsonPropertyName("icon_url")]
-        public string IconUrl { get; set; } = string.Empty;
+        public string IconUrl { get; set; }
 
-        // Nalja unikaalne tunnus.
         [JsonPropertyName("id")]
-        public string Id { get; set; } = string.Empty;
+        public string Id { get; set; }
 
-        // Viimase muutmise aeg API algses tekstivormingus.
         [JsonPropertyName("updated_at")]
-        public string UpdatedAt { get; set; } = string.Empty;
+        public string UpdatedAt { get; set; }
 
-        // Selle nalja veebiaadress.
         [JsonPropertyName("url")]
-        public string Url { get; set; } = string.Empty;
+        public string Url { get; set; }
 
-        // Nalja tekst.
         [JsonPropertyName("value")]
-        public string Value { get; set; } = string.Empty;
+        public string Value { get; set; }
     }
 }

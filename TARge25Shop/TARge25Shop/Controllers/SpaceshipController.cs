@@ -1,32 +1,37 @@
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TARge25Shop.Core.Dto;
 using TARge25Shop.Core.ServiceInterface;
-using TARge25Shop.Core.Validation;
 using TARge25Shop.Data;
 using TARge25Shop.Models.Spaceship;
 
 namespace TARge25Shop.Controllers
 {
-    // Kontroller kontrollib vormi ning ühendab vaated CRUD- ja failiteenustega.
     public class SpaceshipController : Controller
     {
-        private readonly ISpaceshipServices _service;
-        private readonly IFileServices _fileServices;
+        private readonly ISpaceshipServices _spaceshipServices;
         private readonly TARge25ShopContext _context;
+        private readonly IFileServices _fileServices;
 
-        public SpaceshipController(ISpaceshipServices service, TARge25ShopContext context, IFileServices fileServices)
+        public SpaceshipController
+            (
+                ISpaceshipServices spaceshipServices,
+                TARge25ShopContext context,
+                IFileServices fileServices
+            )
         {
-            _service = service;
+            _spaceshipServices = spaceshipServices;
             _context = context;
             _fileServices = fileServices;
         }
 
-        [HttpGet]
-        public async Task<IActionResult> Index()
+        public IActionResult Index()
         {
-            // Vaade saab valmis loendi, mitte veel täitmata andmebaasipäringu.
-            var result = await _context.Spaceships.AsNoTracking().OrderBy(x => x.CreatedAt)
+
+            // Kutsume teenuse välja, et saada kõik kosmoselaevad. 
+            //constructoris tuleb välja kutsuda DbContext, et
+            //saaksime andmeid kätte.
+            var result = _context.Spaceships
                 .Select(x => new SpaceshipIndexViewModel
                 {
                     Id = x.Id,
@@ -34,151 +39,218 @@ namespace TARge25Shop.Controllers
                     ShipType = x.ShipType,
                     CreatedAt = x.CreatedAt,
                     Crew = x.Crew
-                }).ToListAsync();
+                });
+
             return View(result);
         }
 
         [HttpGet]
-        public IActionResult Create() => View("CreateUpdate", new SpaceshipCreateUpdateViewModel());
+        public IActionResult Create()
+        {
+            SpaceshipCreateUpdateViewModel result = new();
 
-        [HttpPost, ValidateAntiForgeryToken]
+            return View("CreateUpdate", result);
+        }
+
+        [HttpPost]
         public async Task<IActionResult> Create(SpaceshipCreateUpdateViewModel vm)
         {
-            // Loomisel määrab ID teenus, mitte kasutaja peidetud vormiväli.
-            vm.Id = null;
-            ModelState.Remove(nameof(vm.Id));
-            ValidateFiles(vm);
-            if (!ModelState.IsValid) return View("CreateUpdate", vm);
-            await _service.Create(ToDto(vm));
+            var dto = new SpaceshipDto
+            {
+                Name = vm.Name,
+                ShipType = vm.ShipType,
+                Crew = vm.Crew,
+                EnginePower = vm.EnginePower,
+                //failide edasiandmine dto-le
+                Files = vm.Files,
+                FileToApiDtos = vm.Image
+                    .Select(x => new FileToApiDto
+                    {
+                        Id = x.ImageId,
+                        ExistingFilePath = x.FilePath,
+                        SpaceshipId = x.SpaceshipId
+                    }).ToArray()
+            };
+
+            //Nüüd kutsume teenuse välja, et luua uus kosmoselaev. See on
+            //asünkroonne tegevus ja kasutame await.
+            var result = await _spaceshipServices.Create(dto);
+
+            if (result == null)
+            {
+                // Kui kosmoselaeva loomine ebaõnnestus, siis võime kuvada veateate
+                // ja jätta kasutaja samale lehele.
+                return RedirectToAction(nameof(Index));
+            }
+
             return RedirectToAction(nameof(Index));
         }
 
         [HttpGet]
         public async Task<IActionResult> Update(Guid id)
         {
-            var entity = await _service.DetailAsync(id);
-            if (entity == null) return NotFound();
-            var vm = new SpaceshipCreateUpdateViewModel
+            var spaceship = await _spaceshipServices.DetailAsync(id);
+
+            if (spaceship == null)
             {
-                Id = entity.Id,
-                Name = entity.Name,
-                ShipType = entity.ShipType,
-                Crew = entity.Crew,
-                EnginePower = entity.EnginePower,
-                CreatedAt = entity.CreatedAt,
-                UpdatedAt = entity.UpdatedAt
-            };
-            vm.Image.AddRange(await FilesFromApi(id));
+                return NotFound();
+            }
+
+            var images = await _context.FileToApis
+                .Where(x => x.SpaceshipId == id)
+                .Select(y => new ImageViewModel
+                {
+                    FilePath = y.ExistingFilePath,
+                    ImageId = y.Id
+                }).ToArrayAsync();
+
+
+            var vm = new SpaceshipCreateUpdateViewModel();
+
+            vm.Id = spaceship.Id;
+            vm.Name = spaceship.Name;
+            vm.ShipType = spaceship.ShipType;
+            vm.Crew = spaceship.Crew;
+            vm.EnginePower = spaceship.EnginePower;
+            vm.CreatedAt = spaceship.CreatedAt;
+            vm.UpdatedAt = spaceship.UpdatedAt;
+            vm.Image.AddRange(images);
+
             return View("CreateUpdate", vm);
         }
 
-        [HttpPost, ValidateAntiForgeryToken]
+        [HttpPost]
         public async Task<IActionResult> Update(SpaceshipCreateUpdateViewModel vm)
         {
-            if (!vm.Id.HasValue || vm.Id.Value == Guid.Empty) return BadRequest();
-            if (await _service.DetailAsync(vm.Id.Value) == null) return NotFound();
-            ValidateFiles(vm);
-            if (!ModelState.IsValid)
-            {
-                // Valideerimisvea järel taastame galerii andmebaasist.
-                vm.Image = await FilesFromApi(vm.Id.Value);
-                return View("CreateUpdate", vm);
-            }
-            var result = await _service.Update(ToDto(vm));
-            if (result == null) return NotFound();
-            return RedirectToAction(nameof(Index));
-        }
-
-        [HttpGet]
-        public async Task<IActionResult> Details(Guid id)
-        {
-            var entity = await _service.DetailAsync(id);
-            if (entity == null) return NotFound();
-            var vm = new SpaceshipDetailsViewModel
-            {
-                Id = entity.Id,
-                Name = entity.Name,
-                ShipType = entity.ShipType,
-                Crew = entity.Crew,
-                EnginePower = entity.EnginePower,
-                CreatedAt = entity.CreatedAt,
-                UpdatedAt = entity.UpdatedAt
-            };
-            vm.Image.AddRange(await FilesFromApi(id));
-            return View(vm);
-        }
-
-        [HttpGet]
-        public async Task<IActionResult> Delete(Guid id)
-        {
-            // GET näitab ainult kinnitust; kustutamine toimub POST-päringuga.
-            var entity = await _service.DetailAsync(id);
-            if (entity == null) return NotFound();
-            var vm = new SpaceshipDeleteViewModel
-            {
-                Id = entity.Id,
-                Name = entity.Name,
-                ShipType = entity.ShipType,
-                Crew = entity.Crew,
-                EnginePower = entity.EnginePower,
-                CreatedAt = entity.CreatedAt,
-                UpdatedAt = entity.UpdatedAt
-            };
-            vm.Image.AddRange(await FilesFromApi(id));
-            return View(vm);
-        }
-
-        [HttpPost, ValidateAntiForgeryToken]
-        public async Task<IActionResult> DeleteConfirmation(Guid id)
-        {
-            if (!ModelState.IsValid || id == Guid.Empty) return BadRequest();
-            var result = await _service.Delete(id);
-            if (result == null) return NotFound();
-            return RedirectToAction(nameof(Index));
-        }
-
-        [HttpPost, ValidateAntiForgeryToken]
-        public async Task<IActionResult> RemoveImage(Guid id, Guid imageId)
-        {
-            if (!ModelState.IsValid || id == Guid.Empty || imageId == Guid.Empty) return BadRequest();
-            if (await _service.DetailAsync(id) == null) return NotFound();
-            var removed = await _fileServices.RemoveImageFromApi(new FileToApiDto
-            {
-                Id = imageId, SpaceshipId = id
-            });
-            if (removed == null) return NotFound();
-            // Ühe pildi eemaldamise järel jääme sama objekti muutmise lehele.
-            return RedirectToAction(nameof(Update), new { id });
-        }
-
-        private static SpaceshipDto ToDto(SpaceshipCreateUpdateViewModel vm)
-        {
-            // Serveri kuupäevi ja salvestatud failiteid vormist üle ei kirjutata.
-            return new SpaceshipDto
+            var dto = new SpaceshipDto()
             {
                 Id = vm.Id,
                 Name = vm.Name,
                 ShipType = vm.ShipType,
                 Crew = vm.Crew,
                 EnginePower = vm.EnginePower,
-                Files = vm.Files ?? new()
+                CreatedAt = vm.CreatedAt,
+                UpdatedAt = vm.UpdatedAt,
+                Files = vm.Files,
+                FileToApiDtos = vm.Image
+                    .Select(x => new FileToApiDto
+                    {
+                        Id = x.ImageId,
+                        ExistingFilePath = x.FilePath,
+                        SpaceshipId = x.SpaceshipId
+                    }).ToArray()
             };
+
+            var result = await _spaceshipServices.Update(dto);
+
+            if (result == null)
+            {
+                return RedirectToAction(nameof(Index));
+            }
+
+            return RedirectToAction(nameof(Index));
         }
 
-        private void ValidateFiles(SpaceshipCreateUpdateViewModel vm)
+        [HttpGet]
+        public async Task<IActionResult> Delete(Guid id)
         {
-            var error = ImageUploadRules.Validate(vm.Files);
-            if (error != null) ModelState.AddModelError(nameof(vm.Files), error);
-        }
+            var spaceship = await _spaceshipServices.DetailAsync(id);
 
-        // Andmebaasist loeme piltide nimed; failid serveeritakse wwwroot kaustast.
-        private async Task<List<ImageViewModel>> FilesFromApi(Guid id)
-        {
-            return await _context.FileToApis.AsNoTracking().Where(x => x.SpaceshipId == id)
-                .Select(x => new ImageViewModel
+            if (spaceship == null)
+            {
+                return NotFound();
+            }
+
+            var images = await _context.FileToApis
+                .Where(x => x.SpaceshipId == id)
+                .Select(y => new ImageViewModel
                 {
-                    ImageId = x.Id, FilePath = x.ExistingFilePath, SpaceshipId = x.SpaceshipId
-                }).ToListAsync();
+                    FilePath = y.ExistingFilePath,
+                    ImageId = y.Id
+                }).ToArrayAsync();
+
+            //see on vaheinstants domaini ja vm vahel
+            var vm = new SpaceshipDeleteViewModel();
+
+            vm.Id = spaceship.Id;
+            vm.Name = spaceship.Name;
+            vm.ShipType = spaceship.ShipType;
+            vm.Crew = spaceship.Crew;
+            vm.EnginePower = spaceship.EnginePower;
+            vm.CreatedAt = spaceship.CreatedAt;
+            vm.UpdatedAt = spaceship.UpdatedAt;
+            vm.Image.AddRange(images);
+
+            return View(vm);
         }
+
+        [HttpPost]
+        public async Task<IActionResult> DeleteConfirmation(Guid id)
+        {
+            var spaceship = await _spaceshipServices.Delete(id);
+
+            if (spaceship == null)
+            {
+                return RedirectToAction(nameof(Index));
+            }
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        [HttpGet]
+        //teha Detaili vaate meetod
+        public async Task<IActionResult> Details(Guid id)
+        {
+            var spaceship = await _spaceshipServices.DetailAsync(id);
+
+            if (spaceship == null)
+            {
+                return NotFound();
+            }
+
+            var images = await _context.FileToApis
+                .Where(x => x.SpaceshipId == id)
+                .Select(y => new ImageViewModel
+                {
+                    FilePath = y.ExistingFilePath,
+                    ImageId = y.Id
+                }).ToArrayAsync();
+
+            //tuleb kasutada AddRange, et saada pildid vm kaasa
+            //see on vaheinstants domaini ja vm vahel
+            var vm = new SpaceshipDetailsViewModel();
+
+            vm.Id = spaceship.Id;
+            vm.Name = spaceship.Name;
+            vm.ShipType = spaceship.ShipType;
+            vm.Crew = spaceship.Crew;
+            vm.EnginePower = spaceship.EnginePower;
+            vm.CreatedAt = spaceship.CreatedAt;
+            vm.UpdatedAt = spaceship.UpdatedAt;
+            vm.Image.AddRange(images);
+
+            return View(vm);
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> RemoveImage(ImageViewModel vm)
+        {
+            //tuleb [hendada dto ja vm
+            //ainult Id peab saama edastatud andmebaasi
+            var dto = new FileToApiDto()
+            {
+                Id = vm.ImageId
+            };
+
+            var image = await _fileServices.RemoveImageFromApi(dto);
+
+            if (image == null)
+            {
+                return RedirectToAction(nameof(Index));
+            }
+
+            return RedirectToAction(nameof(Index));
+        }
+
     }
 }

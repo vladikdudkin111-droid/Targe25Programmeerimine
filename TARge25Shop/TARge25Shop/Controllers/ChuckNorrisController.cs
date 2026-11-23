@@ -26,11 +26,6 @@ namespace TARge25Shop.Controllers
         {
             var joke = await _chuckNorrisServices.ChuckNorrisResultHttpClient();
 
-            if (joke == null)
-            {
-                return Content("Nalja laadimine ebaõnnestus.");
-            }
-
             ChuckNorrisViewModel vm = new();
 
             //vm.Categories = joke.Categories;

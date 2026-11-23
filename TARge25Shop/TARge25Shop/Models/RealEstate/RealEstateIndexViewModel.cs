@@ -1,4 +1,4 @@
-namespace TARge25Shop.Models.RealEstate
+﻿namespace TARge25Shop.Models.RealEstate
 {
     public class RealEstateIndexViewModel
     {

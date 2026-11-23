@@ -1,28 +1,66 @@
-@model TARge25Shop.Models.Spaceship.SpaceshipDetailsViewModel
+﻿@model TARge25Shop.Models.Spaceship.SpaceshipDetailsViewModel
+
 <h1>Details</h1>
-<h4>Spaceship</h4>
-<dl class="row">
-    <dt class="col-sm-3">@Html.DisplayNameFor(model => model.Id)</dt>
-    <dd class="col-sm-9">@Html.DisplayFor(model => model.Id)</dd>
-    <dt class="col-sm-3">@Html.DisplayNameFor(model => model.Name)</dt>
-    <dd class="col-sm-9">@Html.DisplayFor(model => model.Name)</dd>
-    <dt class="col-sm-3">@Html.DisplayNameFor(model => model.ShipType)</dt>
-    <dd class="col-sm-9">@Html.DisplayFor(model => model.ShipType)</dd>
-    <dt class="col-sm-3">@Html.DisplayNameFor(model => model.Crew)</dt>
-    <dd class="col-sm-9">@Html.DisplayFor(model => model.Crew)</dd>
-    <dt class="col-sm-3">@Html.DisplayNameFor(model => model.EnginePower)</dt>
-    <dd class="col-sm-9">@Html.DisplayFor(model => model.EnginePower)</dd>
-    <dt class="col-sm-3">@Html.DisplayNameFor(model => model.CreatedAt)</dt>
-    <dd class="col-sm-9">@Html.DisplayFor(model => model.CreatedAt)</dd>
-    <dt class="col-sm-3">@Html.DisplayNameFor(model => model.UpdatedAt)</dt>
-    <dd class="col-sm-9">@Html.DisplayFor(model => model.UpdatedAt)</dd>
-</dl>
-@* Sama pildi osavaade teenindab üksikasjade ja kustutamise lehte. *@
-<div class="row g-3 mb-3">
-    @foreach (var image in Model.Image)
-    {
-        <div class="col-sm-6 col-lg-4"><partial name="_Images" model="image" /></div>
-    }
+
+<div>
+    <h4>Spaceship</h4>
+    <hr />
+    <dl class="row">
+        <div class="form-group row">
+            <label asp-for="Id" class="col-sm-2 col-form-label"></label>
+            @Html.DisplayFor(model => model.Id)
+        </div>
+    </dl>
+
+    <dl class="row">
+        <div class="form-group row">
+            <label asp-for="Name" class="col-sm-2 col-form-label"></label>
+            @Html.DisplayFor(model => model.Name)
+        </div>
+    </dl>
+
+    <dl class="row">
+        <div class="form-group row">
+            <label asp-for="ShipType" class="col-sm-2 col-form-label"></label>
+            @Html.DisplayFor(model => model.ShipType)
+        </div>
+    </dl>
+
+    <dl class="row">
+        <div class="form-group row">
+            <label asp-for="Crew" class="col-sm-2 col-form-label"></label>
+            @Html.DisplayFor(model => model.Crew)
+        </div>
+    </dl>
+
+    <dl class="row">
+        <div class="form-group row">
+            <label asp-for="EnginePower" class="col-sm-2 col-form-label"></label>
+            @Html.DisplayFor(model => model.EnginePower)
+        </div>
+    </dl>
+
+    <dl class="row">
+        <div class="form-group row">
+            <label asp-for="CreatedAt" class="col-sm-2 col-form-label"></label>
+            @Html.DisplayFor(model => model.CreatedAt)
+        </div>
+    </dl>
+
+    <dl class="row">
+        <div class="form-group row">
+            <label asp-for="UpdatedAt" class="col-sm-2 col-form-label"></label>
+            @Html.DisplayFor(model => model.UpdatedAt)
+        </div>
+    </dl>
+
+    <dl>
+        @foreach (var images in Model.Image)
+        {
+            <partial name="_Images" model="images" />
+        }
+    </dl>
+    <hr />
+
+    <a asp-action="Index" asp-controller="spaceship" class="btn btn-success">Back</a>
 </div>
-<a asp-action="Update" asp-route-id="@Model.Id" class="btn btn-primary">Update</a>
-<a asp-action="Index" class="btn btn-secondary">Back</a>

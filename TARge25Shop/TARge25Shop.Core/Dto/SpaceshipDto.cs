@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Http;
+﻿using Microsoft.AspNetCore.Http;
 
 namespace TARge25Shop.Core.Dto
 {
@@ -10,7 +10,7 @@ namespace TARge25Shop.Core.Dto
         public int Crew { get; set; }
         public int EnginePower { get; set; }
 
-        public List<IFormFile> Files { get; set; } = new();
+        public List<IFormFile> Files { get; set; }
         public IEnumerable<FileToApiDto> FileToApiDtos { get; set; }
             = new List<FileToApiDto>();
 

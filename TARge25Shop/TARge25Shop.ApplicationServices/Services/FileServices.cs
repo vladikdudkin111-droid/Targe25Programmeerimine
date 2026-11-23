@@ -1,128 +1,173 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
 using TARge25Shop.Core.Domain;
 using TARge25Shop.Core.Dto;
 using TARge25Shop.Core.ServiceInterface;
-using TARge25Shop.Core.Validation;
 using TARge25Shop.Data;
+
 
 namespace TARge25Shop.ApplicationServices.Services
 {
-    // Kosmoselaeva pildid asuvad kettal, kinnisvara pildid andmebaasis.
     public class FileServices : IFileServices
     {
         private readonly IHostEnvironment _webHost;
         private readonly TARge25ShopContext _context;
 
-        public FileServices(IHostEnvironment webHost, TARge25ShopContext context)
+        public FileServices
+            (
+                IHostEnvironment webHost,
+                TARge25ShopContext context
+            )
         {
             _webHost = webHost;
             _context = context;
         }
 
-        private string UploadsFolder => Path.Combine(
-            _webHost.ContentRootPath, "wwwroot", "multipleFileUpload");
 
         public void FilesToApi(SpaceshipDto dto, Spaceship domain)
         {
-            // Kontrollime kogu valikut enne esimese faili kirjutamist.
-            var error = ImageUploadRules.Validate(dto.Files);
-            if (error != null) throw new ArgumentException(error, nameof(dto));
-            if (dto.Files == null || dto.Files.Count == 0) return;
-            Directory.CreateDirectory(UploadsFolder);
-
-            foreach (var file in dto.Files)
+            if (dto.Files != null && dto.Files.Count > 0)
             {
-                // Kasutaja failinimest eemaldame kaustad; GUID väldib nimede kattumist.
-                var originalName = Path.GetFileName(file.FileName.Replace('\\', '/'));
-                var uniqueFileName = Guid.NewGuid().ToString("N") + "_" + originalName;
-                var filePath = Path.Combine(UploadsFolder, uniqueFileName);
-                using (var stream = new FileStream(filePath, FileMode.CreateNew))
+                //kui Directoryt ei ole olemas, siis tee Directory
+                // \\wwwroot\\multipleFileUpload\\
+                //tuleb kasutada webHosti
+                if (!Directory.Exists(_webHost.ContentRootPath + "\\wwwroot\\multipleFileUpload\\"))
                 {
-                    file.CopyTo(stream);
+                    Directory.CreateDirectory(_webHost.ContentRootPath + "\\wwwroot\\multipleFileUpload\\");
                 }
 
-                // Add märgib uue kirje; CRUD-teenus salvestab selle koos kosmoselaevaga.
-                _context.FileToApis.Add(new FileToApi
+                foreach (var file in dto.Files)
                 {
-                    Id = Guid.NewGuid(),
-                    ExistingFilePath = uniqueFileName,
-                    SpaceshipId = domain.Id
-                });
+                    //tuleb teha muutuja, kus on failide asukoht e kuhu hakatakse salvestama
+                    string uploadsFolder = Path.Combine(_webHost.ContentRootPath, "wwwroot", "multipleFileUpload");
+                    string uniqueFileName = Guid.NewGuid().ToString() + "_" + file.FileName;
+                    //tuleb kaks ülevalpool olevat muutujat kombineerida üheks
+                    string filePath = Path.Combine(uploadsFolder, uniqueFileName);
+
+                    using (var fileStream = new FileStream(filePath, FileMode.Create))
+                    {
+                        file.CopyTo(fileStream);
+
+                        //tuleb Domaini teha class FileToApi, 
+                        //kus on muutujad Id, ExistingFilePath ja SpaceshipId
+                        FileToApi path = new FileToApi
+                        {
+                            Id = Guid.NewGuid(),
+                            ExistingFilePath = uniqueFileName,
+                            SpaceshipId = domain.Id
+                        };
+
+                        //tuleb lisada context construktorisse
+                        _context.FileToApis.AddAsync(path);
+                    }
+                }
             }
+        }
+
+        public async Task<FileToApi> RemoveImageFromApi(FileToApiDto dto)
+        {
+            //kui soovin kustutada faili, siis pean läbi Id pildi ülesse otsima
+            var imageId = await _context.FileToApis
+                .FirstOrDefaultAsync(x => x.Id == dto.Id);
+
+            //teha muutuja filePath, mis näitab failide asukohta
+            var filePath = _webHost.ContentRootPath + "\\wwwroot\\multipleFileUpload\\"
+                + imageId.ExistingFilePath;
+
+            //kui fail asub selles kaustas, siis kustuta
+            if (File.Exists(filePath))
+            {
+                File.Delete(filePath);
+            }
+
+            _context.FileToApis.Remove(imageId);
+            await _context.SaveChangesAsync();
+
+            return null;
+        }
+
+        //<List<FileToApi>> lisati sellepärast, et faile on mitu, mida kustutada
+        public async Task<List<FileToApi>> RemoveImagesFromApi(FileToApiDto[] dtos)
+        {
+            //kui on mitu pilti, siis itereerib need ükshavaal läbi
+            //ja kustutab need ära
+            foreach (var dto in dtos)
+            {
+                //kui soovin kustutada faili, siis pean läbi Id pildi ülesse otsima
+                var imageId = await _context.FileToApis
+                    .FirstOrDefaultAsync(x => x.Id == dto.Id);
+
+                //teha muutuja filePath, mis näitab failide asukohta
+                var filePath = _webHost.ContentRootPath + "\\wwwroot\\multipleFileUpload\\"
+                    + imageId.ExistingFilePath;
+
+                //kui fail asub selles kaustas, siis kustuta
+                if (File.Exists(filePath))
+                {
+                    File.Delete(filePath);
+                }
+
+                _context.FileToApis.Remove(imageId);
+                await _context.SaveChangesAsync();
+            }
+
+            return null;
         }
 
         public void UploadFilesToDatabase(RealEstateDto dto, RealEstate domain)
         {
-            var error = ImageUploadRules.Validate(dto.Files);
-            if (error != null) throw new ArgumentException(error, nameof(dto));
-            if (dto.Files == null || dto.Files.Count == 0) return;
-
-            foreach (var file in dto.Files)
+            //toimub kontroll, kas on faile v]i ei ole
+            if (dto.Files != null && dto.Files.Count > 0)
             {
-                // MemoryStream hoiab faili baite kuni andmebaasikirje koostamiseni.
-                using (var target = new MemoryStream())
+                //tuleb kasutada foreachi, et mitu faili ülesse laadida
+                foreach (var file in dto.Files)
                 {
-                    FileToDatabase files = new()
+                    //teha muutuja, mis salvestab faili sisu
+                    using (var target = new MemoryStream())
                     {
-                        Id = Guid.NewGuid(),
-                        ImageTitle = Path.GetFileName(file.FileName.Replace('\\', '/')),
-                        RealEstateId = domain.Id
-                    };
-                    file.CopyTo(target);
-                    files.ImageData = target.ToArray();
-                    _context.FileToDatabases.Add(files);
+                        FileToDatabase files = new FileToDatabase()
+                        {
+                            Id = Guid.NewGuid(),
+                            ImageTitle = file.FileName,
+                            RealEstateId = domain.Id
+                        };
+
+                        file.CopyTo(target);
+                        files.ImageData = target.ToArray();
+
+                        _context.FileToDatabases.AddAsync(files);
+                    }
                 }
             }
         }
 
-        public async Task<FileToApi?> RemoveImageFromApi(FileToApiDto dto)
+        public async Task<FileToDatabase> RemoveImageFromDatabase(FileToDatabaseDto dto)
         {
-            // Omaniku ID takistab teise kosmoselaeva pildi juhuslikku kustutamist.
-            var image = await _context.FileToApis.FirstOrDefaultAsync(x =>
-                x.Id == dto.Id && x.SpaceshipId == dto.SpaceshipId);
-            if (image == null) return null;
-            DeletePhysicalFile(image.ExistingFilePath);
-            _context.FileToApis.Remove(image);
-            await _context.SaveChangesAsync();
-            return image;
-        }
+            var image = await _context.FileToDatabases
+                .Where(x => x.Id == dto.Id)
+                .FirstOrDefaultAsync();
 
-        public async Task<List<FileToApi>> RemoveImagesFromApi(FileToApiDto[] dtos)
-        {
-            var removed = new List<FileToApi>();
-            foreach (var dto in dtos.DistinctBy(x => x.Id))
-            {
-                var image = await _context.FileToApis.FirstOrDefaultAsync(x =>
-                    x.Id == dto.Id && x.SpaceshipId == dto.SpaceshipId);
-                if (image == null) continue;
-                DeletePhysicalFile(image.ExistingFilePath);
-                _context.FileToApis.Remove(image);
-                removed.Add(image);
-            }
-            // Kutsuja salvestab kõik eemaldamised ühe SaveChangesAsync-kutsega.
-            return removed;
-        }
-
-        public async Task<FileToDatabase?> RemoveImageFromDatabase(FileToDatabaseDto dto)
-        {
-            // Kontrollime nii faili kui ka kinnisvara tunnust.
-            var image = await _context.FileToDatabases.FirstOrDefaultAsync(x =>
-                x.Id == dto.Id && x.RealEstateId == dto.RealEstateId);
-            if (image == null) return null;
             _context.FileToDatabases.Remove(image);
             await _context.SaveChangesAsync();
+
             return image;
         }
 
-        private void DeletePhysicalFile(string? storedName)
+
+        //teha parandus, et siin ei oleks return null
+        public async Task<FileToDatabase> RemoveImagesFromDatabase(FileToDatabaseDto[] dtos)
         {
-            if (string.IsNullOrWhiteSpace(storedName)) return;
-            var safeName = Path.GetFileName(storedName.Replace('\\', '/'));
-            // Salvestatud nimi peab olema ainult failinimi, mitte kaustatee.
-            if (safeName != storedName) return;
-            var path = Path.Combine(UploadsFolder, safeName);
-            if (File.Exists(path)) File.Delete(path);
+            foreach (var dto in dtos)
+            {
+                var image = await _context.FileToDatabases
+                    .Where(x => x.Id == dto.Id)
+                    .FirstOrDefaultAsync();
+
+                _context.FileToDatabases.Remove(image);
+            }
+            await _context.SaveChangesAsync();
+
+            return null;
         }
     }
 }
