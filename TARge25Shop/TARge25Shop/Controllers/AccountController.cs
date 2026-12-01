@@ -1,14 +1,13 @@
-using Microsoft.AspNetCore.Authentication;
-using System.Security.Claims;
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using TARge25Shop.Core.ServiceInterface;
-using TARge25Shop.Core.Domain;
-using TARge25Shop.Models.Account;
-using TARge25Shop.Core.Dto;
 using System.Diagnostics;
+using System.Security.Claims;
+using TARge25Shop.Core.Domain;
+using TARge25Shop.Core.Dto;
+using TARge25Shop.Core.ServiceInterface;
 using TARge25Shop.Models;
+using TARge25Shop.Models.Account;
 
 
 namespace TARge25Shop.Controllers
@@ -149,10 +148,8 @@ namespace TARge25Shop.Controllers
 
         [HttpGet]
         [AllowAnonymous]
-        public IActionResult Login(string? returnUrl, bool googleError = false)
+        public async Task<IActionResult> Login(string? returnUrl)
         {
-            if (googleError)
-                ModelState.AddModelError(string.Empty, "Google login was cancelled or failed.");
             return View();
         }
 
@@ -195,235 +192,6 @@ namespace TARge25Shop.Controllers
             }
 
             return View(model);
-        }
-
-        // Suuname kasutaja Google sisselogimise lehele.
-        [HttpPost]
-        [AllowAnonymous]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> GoogleLogin(string? returnUrl)
-        {
-            var schemes = await _signInManager.GetExternalAuthenticationSchemesAsync();
-            if (!schemes.Any(scheme => scheme.Name == "Google"))
-            {
-                ModelState.AddModelError(string.Empty, "Google login is not configured.");
-                return View("Login", new LoginViewModel());
-            }
-
-            var redirectUrl = Url.Action(nameof(GoogleLoginCallback), "Account", new { returnUrl });
-            var properties = _signInManager.ConfigureExternalAuthenticationProperties("Google", redirectUrl);
-            return Challenge(properties, "Google");
-        }
-
-        // Töötleme Google vastust ja logime kasutaja sisse.
-        [HttpGet]
-        [AllowAnonymous]
-        public async Task<IActionResult> GoogleLoginCallback(string? returnUrl)
-        {
-            var info = await _signInManager.GetExternalLoginInfoAsync();
-            if (info == null || info.LoginProvider != "Google")
-                return await GoogleLoginError("Google login failed.");
-
-            var result = await _signInManager.ExternalLoginSignInAsync(
-                info.LoginProvider, info.ProviderKey, isPersistent: false, bypassTwoFactor: false);
-
-            if (result.Succeeded)
-                return GoogleLoginRedirect(returnUrl);
-
-            if (result.IsLockedOut || result.IsNotAllowed || result.RequiresTwoFactor)
-                return await GoogleLoginError("This account cannot sign in using Google.");
-
-            // Uue konto jaoks peab Google olema e-posti aadressi kinnitanud.
-            var email = info.Principal.FindFirstValue(ClaimTypes.Email);
-            var verified = info.Principal.FindFirstValue("google_email_verified")
-                ?? info.Principal.FindFirstValue("google_oidc_email_verified");
-            if (string.IsNullOrWhiteSpace(email) || !bool.TryParse(verified, out var isVerified) || !isVerified)
-                return await GoogleLoginError("Google did not provide a verified email address.");
-
-            // Olemasolevat kohalikku kontot ei seota automaatselt e-posti järgi.
-            if (await _userManager.FindByLoginAsync(info.LoginProvider, info.ProviderKey) != null ||
-                await _userManager.FindByEmailAsync(email) != null ||
-                await _userManager.FindByNameAsync(email) != null)
-                return await GoogleLoginError("An account already exists. Please use your original login method.");
-
-            var user = new ApplicationUser
-            {
-                UserName = email,
-                Email = email,
-                EmailConfirmed = true,
-                Name = info.Principal.FindFirstValue(ClaimTypes.Name) ?? email,
-                City = string.Empty
-            };
-
-            // Loome kasutaja ilma kohaliku paroolita ja seome Google konto.
-            var createResult = await _userManager.CreateAsync(user);
-            if (!createResult.Succeeded)
-                return await GoogleLoginError("Unable to create the Google account.");
-
-            var linkResult = await _userManager.AddLoginAsync(user, info);
-            if (!linkResult.Succeeded)
-            {
-                await _userManager.DeleteAsync(user);
-                return await GoogleLoginError("Unable to link the Google account.");
-            }
-
-            var signInResult = await _signInManager.ExternalLoginSignInAsync(
-                info.LoginProvider, info.ProviderKey, isPersistent: false, bypassTwoFactor: false);
-            if (!signInResult.Succeeded)
-                return await GoogleLoginError("Unable to sign in using Google.");
-
-            return GoogleLoginRedirect(returnUrl);
-        }
-
-        // Kuvame veateate ja eemaldame ajutise välise sisselogimise küpsise.
-        private async Task<IActionResult> GoogleLoginError(string message)
-        {
-            await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
-            ModelState.AddModelError(string.Empty, message);
-            return View("Login", new LoginViewModel());
-        }
-
-        // Lubame suunamist ainult oma rakenduse lehtedele.
-        private IActionResult GoogleLoginRedirect(string? returnUrl)
-        {
-            if (Url.IsLocalUrl(returnUrl))
-                return LocalRedirect(returnUrl!);
-
-            return RedirectToAction("Index", "Home");
-        }
-
-        // Alustame Google konto sidumist sisselogitud kasutajaga.
-        [HttpPost]
-        [Authorize]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> LinkGoogleAccount()
-        {
-            var user = await _userManager.GetUserAsync(User);
-            if (user == null)
-                return RedirectToAction(nameof(Login));
-
-            var schemes = await _signInManager.GetExternalAuthenticationSchemesAsync();
-            if (!schemes.Any(scheme => scheme.Name == "Google"))
-                return await GoogleLinkMessage("Google login is not configured.", false);
-
-            await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
-            var redirectUrl = Url.Action(nameof(LinkGoogleCallback), "Account");
-            var properties = _signInManager.ConfigureExternalAuthenticationProperties(
-                "Google", redirectUrl, user.Id);
-            return Challenge(properties, "Google");
-        }
-
-        // Seome Google konto ainult hetkel sisselogitud kasutajaga.
-        [HttpGet]
-        [Authorize]
-        public async Task<IActionResult> LinkGoogleCallback()
-        {
-            var user = await _userManager.GetUserAsync(User);
-            if (user == null)
-                return RedirectToAction(nameof(Login));
-
-            // Kontrollime, kas Google vastus kuulub samale kasutajaseansile.
-            var info = await _signInManager.GetExternalLoginInfoAsync(user.Id);
-            if (info == null || info.LoginProvider != "Google")
-                return await GoogleLinkMessage("Google login information not found. Try linking again.", false);
-
-            // Kontrollime, kas Google konto on juba seotud.
-            var linkedUser = await _userManager.FindByLoginAsync(info.LoginProvider, info.ProviderKey);
-            if (linkedUser != null)
-            {
-                if (linkedUser.Id == user.Id)
-                    return await GoogleLinkMessage("Google account is already linked to your account.", true);
-
-                return await GoogleLinkMessage("This Google account is linked to another account. Sign in to that account or use another Google account.", false);
-            }
-
-            // Lisame välise sisselogimise olemasolevale kasutajale.
-            var result = await _userManager.AddLoginAsync(user, info);
-            if (!result.Succeeded)
-            {
-                // Kuvame tegelikud Identity vead, mitte üldise veateate.
-                var errors = string.Join("; ", result.Errors.Select(error => error.Code + ": " + error.Description));
-                return await GoogleLinkMessage(errors, false);
-            }
-
-            await _signInManager.RefreshSignInAsync(user);
-            return await GoogleLinkMessage("Google account linked successfully.", true);
-        }
-
-        // Eemaldame ajutise küpsise ning kuvame sidumise tulemuse.
-        private async Task<IActionResult> GoogleLinkMessage(string message, bool success)
-        {
-            await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
-            TempData["GoogleLinkMessage"] = message;
-            TempData["GoogleLinkSuccess"] = success;
-            return RedirectToAction("Index", "Home");
-        }
-
-        // Logime kasutaja turvaliselt kontolt välja.
-        [HttpPost]
-        [Authorize]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Logout()
-        {
-            // Lõpetame kasutaja sisselogimisseansi.
-            await _signInManager.SignOutAsync();
-
-            // Suuname kasutaja avalehele.
-            return RedirectToAction("Index", "Home");
-        }
-
-        // Näitame sisselogitud kasutajale parooli muutmise vormi.
-        [HttpGet]
-        [Authorize]
-        public IActionResult ChangePassword()
-        {
-            return View(new ChangePasswordViewModel());
-        }
-
-        // Kontrollime vana parooli ja salvestame uue parooli.
-        [HttpPost]
-        [Authorize]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> ChangePassword(ChangePasswordViewModel model)
-        {
-            if (!ModelState.IsValid)
-            {
-                return View(model);
-            }
-
-            // Leiame hetkel sisselogitud kasutaja.
-            var user = await _userManager.GetUserAsync(User);
-            // Kui kasutajat ei leitud, suuname Login vaatesse.
-            if (user == null)
-            {
-                return RedirectToAction(nameof(Login));
-            }
-
-            // ChangePasswordAsync kontrollib vana parooli ja määrab uue.
-            var result = await _userManager.ChangePasswordAsync(
-                user, model.CurrentPassword, model.NewPassword);
-
-            if (result.Succeeded)
-            {
-                // Värskendame sisselogimist, et kasutaja jääks sisse logituks.
-                await _signInManager.RefreshSignInAsync(user);
-                return RedirectToAction(nameof(ChangePasswordConfirmation));
-            }
-
-            // Näitame kasutajale Identity poolt tagastatud vead.
-            foreach (var error in result.Errors)
-            {
-                ModelState.AddModelError(string.Empty, error.Description);
-            }
-
-            return View(model);
-        }
-
-        [HttpGet]
-        [Authorize]
-        public IActionResult ChangePasswordConfirmation()
-        {
-            return View();
         }
 
         [HttpGet]
@@ -477,49 +245,158 @@ namespace TARge25Shop.Controllers
                 ModelState.AddModelError("", "Invalid password reset token");
             }
 
-            return View(new ResetPasswordViewModel
-            {
-                Email = email ?? string.Empty,
-                Token = token ?? string.Empty
-            });
+            return View();
         }
 
         [HttpPost]
         [AllowAnonymous]
-        [ValidateAntiForgeryToken]
         public async Task<IActionResult> ResetPassword(ResetPasswordViewModel model)
         {
             if (ModelState.IsValid)
             {
-                // Otsime kasutaja sisestatud e-posti aadressi järgi.
                 var user = await _userManager.FindByEmailAsync(model.Email);
 
                 if (user != null)
                 {
-                    // ResetPasswordAsync kontrollib tokenit ja määrab uue parooli.
+                    //tulemuses kasutate ResetPasswordAsync ja see annab kaasa uesr, tokeni ja salasõna
                     var result = await _userManager.ResetPasswordAsync(user, model.Token, model.Password);
 
-                    // Kui parooli muutmine õnnestus, näitame kinnituse vaadet.
                     if (result.Succeeded)
                     {
+                        if (await _userManager.IsLockedOutAsync(user))
+                        {
+                            await _userManager.SetLockoutEndDateAsync(user, DateTimeOffset.UtcNow);
+                        }
+
                         return View("ResetPasswordConfirmation");
                     }
 
-                    // Kuvame kasutajale parooli vahetamise vead.
+                    foreach (var error in result.Errors)
+                    {
+                        ModelState.AddModelError("", error.Description);
+                    }
+
+                    return View(model);
+                }   
+                //võib näidata viga, mis on tekkinud või suunab tagasi emaili kinnituse vaatesse
+                return View(model);
+            }
+            return View(model);
+        }
+
+        [HttpGet]
+        public IActionResult ChangePassword()
+        {
+            return View();
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> ChangePassword(ChangePasswordViewModel model)
+        {
+            if (ModelState.IsValid)
+            {
+                var user = await _userManager.GetUserAsync(User);
+
+                //kui user on null, siis suuna Login vaatesse
+                if (user == null)
+                {
+                    return RedirectToAction("Login");
+                }
+
+                //var result muutuja peab kasutama meetotit muudaPassword
+                var result = await _userManager.ChangePasswordAsync(user, model.CurrentPassword, model.NewPassword);
+
+                //kui ei ole edukas, siis n'ita veateadet
+                if (!result.Succeeded)
+                {
                     foreach (var error in result.Errors)
                     {
                         ModelState.AddModelError(string.Empty, error.Description);
                     }
+
+                    return View();
                 }
-                else
-                {
-                    // Turvalisuse huvides ei avalda, kas e-posti aadress on registreeritud.
-                    return View("ResetPasswordConfirmation");
-                }
+
+                //tuleb kasutada värskenda sisse kirjutamist meetotit
+                //suunab vaatele muutsid salasõna edukalt
+                await _signInManager.RefreshSignInAsync(user);
+                return View("ChangePasswordConfirmation");
             }
 
-            // Vigade korral näitame vormi uuesti.
             return View(model);
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> Logout()
+        {
+            await _signInManager.SignOutAsync();
+            return RedirectToAction("Index", "Home");
+        }
+
+        [HttpPost]
+        [AllowAnonymous]
+        public IActionResult ExternalLogin(string provider, string? returnUrl)
+        {
+            var redirectUrl = Url.Action("ExternalLoginCallback", "Accounts", new { ReturnUrl = returnUrl });
+            var properties = _signInManager.ConfigureExternalAuthenticationProperties(provider, redirectUrl);
+            return new ChallengeResult(provider, properties);
+        }
+
+        [AllowAnonymous]
+        public async Task<IActionResult> ExternalLoginCallback(string? returnUrl, string? remoteError)
+        {
+            returnUrl = returnUrl ?? Url.Content("~/");
+
+            if (remoteError != null)
+            {
+                ModelState.AddModelError(string.Empty, $"Error from external provider: {remoteError}");
+                return View("Login");
+            }
+
+            // Get login info from the external provider (Google)
+            var info = await _signInManager.GetExternalLoginInfoAsync();
+            if (info == null)
+            {
+                return RedirectToAction("Login");
+            }
+
+            // Sign in the user with this external login provider if the user already has a login.
+            var result = await _signInManager.ExternalLoginSignInAsync(info.LoginProvider, info.ProviderKey, isPersistent: false, bypassTwoFactor: true);
+
+            if (result.Succeeded)
+            {
+                return LocalRedirect(returnUrl);
+            }
+
+            // If the user does not have an account, then ask the user to create an account.
+            var email = info.Principal.FindFirstValue(ClaimTypes.Email);
+            if (email != null)
+            {
+                var user = await _userManager.FindByEmailAsync(email);
+
+                if (user == null)
+                {
+                    // Create a new user if one doesn't exist
+                    user = new ApplicationUser
+                    {
+                        UserName = email,
+                        Email = email,
+                        Name = info.Principal.FindFirstValue(ClaimTypes.Name) ?? email,
+                        EmailConfirmed = true, // Google already verified this email
+                        City = "Unknown"
+                    };
+
+                    await _userManager.CreateAsync(user);
+                }
+
+                // Link the external login to the user
+                await _userManager.AddLoginAsync(user, info);
+                await _signInManager.SignInAsync(user, isPersistent: false);
+
+                return LocalRedirect(returnUrl);
+            }
+
+            return View("Login");
         }
     }
 }

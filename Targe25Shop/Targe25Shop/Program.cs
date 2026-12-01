@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using System.Reflection;
@@ -49,27 +48,15 @@ namespace TARge25Shop
                 .AddTokenProvider<DataProtectorTokenProvider<ApplicationUser>>("CustomEmailConfirmation");
 
 
-            // Google sisselogimine on saadaval ainult siis, kui võtmed on seadistatud.
-            var googleClientId = builder.Configuration["Authentication:Google:ClientId"];
-            var googleClientSecret = builder.Configuration["Authentication:Google:ClientSecret"];
-
-            if (!string.IsNullOrWhiteSpace(googleClientId) &&
-                !string.IsNullOrWhiteSpace(googleClientSecret))
-            {
-                builder.Services.AddAuthentication().AddGoogle(googleOptions =>
+            builder.Services.AddAuthentication()
+                .AddGoogle(googleOptions =>
                 {
-                    googleOptions.ClientId = googleClientId;
-                    googleOptions.ClientSecret = googleClientSecret;
-                    googleOptions.ClaimActions.MapJsonKey("google_email_verified", "verified_email");
-                    googleOptions.ClaimActions.MapJsonKey("google_oidc_email_verified", "email_verified");
-                    googleOptions.Events.OnRemoteFailure = context =>
-                    {
-                        context.HandleResponse();
-                        context.Response.Redirect("/Account/Login?googleError=true");
-                        return Task.CompletedTask;
-                    };
+                    googleOptions.ClientId = builder.Configuration["Authentication:Google:ClientId"]
+                        ?? throw new InvalidOperationException("Google ClientId not found.");
+
+                    googleOptions.ClientSecret = builder.Configuration["Authentication:Google:ClientSecret"]
+                        ?? throw new InvalidOperationException("Google ClientSecret not found.");
                 });
-            }
 
             var app = builder.Build();
 
@@ -84,7 +71,6 @@ namespace TARge25Shop
             app.UseHttpsRedirection();
             app.UseRouting();
 
-            app.UseAuthentication();
             app.UseAuthorization();
 
             app.MapStaticAssets();
