@@ -21,6 +21,7 @@ namespace TARge25Shop.ApplicationServices.Services
             _fileServices = fileServices;
         }
 
+        //lubab null väärtusega Locationit ja BuildingType, vaja korda teha, et ei lubaks
         public async Task<RealEstate> Create(RealEstateDto dto)
         {
             RealEstate realEstate = new();
@@ -67,6 +68,8 @@ namespace TARge25Shop.ApplicationServices.Services
             return realEstate;
         }
 
+        //kui tuleb otsingus Id, mida ei ole andmebaasis olemas, siis 
+        //peab tegema veavaate
         public async Task<RealEstate> DetailAsync(Guid id)
         {
             var realestate = await _context.RealEstates
