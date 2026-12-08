@@ -30,6 +30,11 @@
                         @if (signInManager.IsSignedIn(User))
                         {    
                             <li class="nav-item">
+                                <a class="nav-link text-dark" asp-controller="Books" asp-action="Create">
+                                    Lisa raamat
+                                </a>
+                            </li>
+                            <li class="nav-item">
                                 <a class="nav-link text-dark" asp-area="" asp-controller="Spaceship" asp-action="Index">Spaceship</a>
                             </li>
                             <li class="nav-item">

@@ -1,0 +1,34 @@
+﻿@model TARge25Shop.Core.Dto.BookCreateDto
+
+@{
+    ViewData["Title"] = "Lisa raamat";
+}
+
+<h1>Lisa raamat</h1>
+
+@if (TempData["BookMessage"] is string message)
+{
+    <div class="alert alert-success">@message</div>
+}
+
+<form asp-controller="Books" asp-action="Create" method="post">
+    <div class="mb-3">
+        <label asp-for="Title" class="form-label"></label>
+        <input asp-for="Title" class="form-control" />
+        <span asp-validation-for="Title" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Author" class="form-label"></label>
+        <input asp-for="Author" class="form-control" />
+        <span asp-validation-for="Author" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="PublishedYear" class="form-label"></label>
+        <input asp-for="PublishedYear" class="form-control" />
+        <span asp-validation-for="PublishedYear" class="text-danger"></span>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Salvesta raamat</button>
+</form>
