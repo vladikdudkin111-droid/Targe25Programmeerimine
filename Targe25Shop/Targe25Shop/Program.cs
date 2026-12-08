@@ -27,6 +27,8 @@ namespace TARge25Shop
 
             //on vaja alla laadida Microsoft.EntityFrameworkCore.SqlServer NuGet pakett,
             //et kasutada UseSqlServer meetodit
+            // Ühendusstring on kirjas faili appsettings.json jaotises "ConnectionStrings" nimega "DefaultConnection".
+            // UseSqlServer kasutab seda ühendusstringi SQL Serveriga ühenduse loomiseks.
             builder.Services.AddDbContext<TARge25ShopContext>(options =>
                 options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
