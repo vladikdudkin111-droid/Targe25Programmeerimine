@@ -1,0 +1,139 @@
+﻿@* Mudel sisaldab otsingufiltreid, raamatuid, lugejaid ja laenutusi. *@
+@model TARge25Shop.Models.Library.LibrarySearchViewModel
+
+@{
+    // Lehe pealkiri brauseri vahekaardil.
+    ViewData["Title"] = "Raamatukogu";
+}
+
+<h1>Raamatute otsing</h1>
+
+@* GET-vorm saadab filtrid BooksControlleri Index-meetodile. *@
+<form asp-controller="Books" asp-action="Index" method="get" class="mb-4">
+
+    @* Raamatute otsimisel jääb valitud lugeja alles. *@
+    <input type="hidden" asp-for="ReaderId" id="book-search-reader" />
+
+    @* asp-for seob sisestusvälja mudeli omadusega Year. *@
+    <div class="mb-3">
+        <label asp-for="Year" class="form-label">Ilmumisaasta</label>
+        <input asp-for="Year" type="number" min="1" max="9999"
+               class="form-control" placeholder="Näiteks 2010" />
+    </div>
+
+    @* Otsing raamatu täpse pealkirja järgi. *@
+    <div class="mb-3">
+        <label asp-for="Title" class="form-label">Pealkiri</label>
+        <input asp-for="Title" class="form-control"
+               placeholder="Sisesta raamatu täpne pealkiri" />
+    </div>
+
+    @* Märgitud ruut jätab tulemustesse ainult laenutuses olevad raamatud. *@
+    <div class="form-check mb-3">
+        <input asp-for="OnlyOnLoan" class="form-check-input" />
+        <label asp-for="OnlyOnLoan" class="form-check-label">
+            Ainult laenutuses olevad raamatud
+        </label>
+    </div>
+
+    @* „Otsi“ rakendab filtrid, „Näita kõiki“ avab lehe ilma filtriteta. *@
+    <button type="submit" class="btn btn-primary">Otsi</button>
+    <a asp-action="Index" class="btn btn-outline-secondary">Näita kõiki</a>
+</form>
+
+@* Tühja tulemuse korral kuvame teate. *@
+@if (Model.Books.Count == 0)
+{
+    <p>Raamatuid ei leitud.</p>
+}
+else
+{
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Pealkiri</th>
+                <th>Autor</th>
+                <th>Ilmumisaasta</th>
+                <th>Staatus</th>
+            </tr>
+        </thead>
+        <tbody>
+            @* foreach loob iga leitud raamatu jaoks ühe tabelirea. *@
+            @foreach (var book in Model.Books)
+            {
+                <tr>
+                    <td>@book.Title</td>
+                    <td>@book.Author</td>
+                    <td>@book.PublishedYear</td>
+
+                    @* IsAvailable määrab kuvatava staatuse. *@
+                    <td>@(book.IsAvailable ? "Saadaval" : "Laenutuses")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+<h2 class="mt-4">Lugeja laenutused</h2>
+
+@* Kui lugejaid pole, kuvame valikuloendi asemel teate. *@
+@if (Model.Readers.Count == 0)
+{
+    <p>Ühtegi lugejat pole veel lisatud.</p>
+}
+else
+{
+    <form asp-controller="Books" asp-action="Index" method="get" class="mb-3">
+
+        @* Peidetud väljad säilitavad lugeja vahetamisel raamatuotsingu filtrid. *@
+        <input type="hidden" asp-for="Year" id="loan-search-year" />
+        <input type="hidden" asp-for="Title" id="loan-search-title" />
+        <input type="hidden" asp-for="OnlyOnLoan" id="loan-search-status" />
+
+        @* Kasutaja näeb nime ja e-posti, kontroller saab valitud lugeja ID. *@
+        <label asp-for="ReaderId" class="form-label">Lugeja</label>
+        <select asp-for="ReaderId" class="form-select mb-3" required>
+            <option value="">Vali lugeja</option>
+            @foreach (var reader in Model.Readers)
+            {
+                <option value="@reader.Id">@reader.FullName (@reader.Email)</option>
+            }
+        </select>
+
+        <button type="submit" class="btn btn-primary">Näita laenutusi</button>
+    </form>
+}
+
+@* Laenutuste ajalugu kuvame alles pärast lugeja valimist. *@
+@if (Model.ReaderId.HasValue)
+{
+    if (Model.Loans.Count == 0)
+    {
+        <p>Sellel lugejal ei ole laenutusi.</p>
+    }
+    else
+    {
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Raamat</th>
+                    <th>Laenutamise kuupäev</th>
+                    <th>Tagastamise kuupäev</th>
+                </tr>
+            </thead>
+            <tbody>
+                @* Igal real on ühe laenutuse raamat ja kuupäevad. *@
+                @foreach (var loan in Model.Loans)
+                {
+                    <tr>
+                        <td>@loan.Book.Title</td>
+                        <td>@loan.LoanDate.ToString("dd.MM.yyyy")</td>
+
+                        @* Kui tagastamise kuupäev puudub, kuvame „Tagastamata“. *@
+                        <td>@(loan.ReturnDate?.ToString("dd.MM.yyyy") ?? "Tagastamata")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+}
