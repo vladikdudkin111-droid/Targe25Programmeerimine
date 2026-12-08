@@ -8,6 +8,12 @@
 
 <h1>Raamatute otsing</h1>
 
+@* Kuvame viimase toimingu tulemuse. *@
+@if (TempData["LibraryMessage"] is string message)
+{
+    <div class="alert alert-info" role="status">@message</div>
+}
+
 @* GET-vorm saadab filtrid BooksControlleri Index-meetodile. *@
 <form asp-controller="Books" asp-action="Index" method="get" class="mb-4">
 
@@ -55,6 +61,7 @@ else
                 <th>Autor</th>
                 <th>Ilmumisaasta</th>
                 <th>Staatus</th>
+                <th>Tegevused</th>
             </tr>
         </thead>
         <tbody>
@@ -68,11 +75,69 @@ else
 
                     @* IsAvailable määrab kuvatava staatuse. *@
                     <td>@(book.IsAvailable ? "Saadaval" : "Laenutuses")</td>
+
+                    <td>
+                        @* Saadame kontrollerile selle rea raamatu ID ja uue pealkirja. *@
+                        <form asp-action="UpdateTitle" method="post" class="d-flex gap-2 mb-2">
+                            <input type="hidden" name="bookId" value="@book.Id" />
+                            <input type="text" name="title" value="@book.Title"
+                                   class="form-control" aria-label="Uus pealkiri" required />
+                            <button type="submit" class="btn btn-outline-primary">Muuda</button>
+                        </form>
+
+                        @* Saadaval oleva raamatu saab laenutada valitud lugejale. *@
+                        @if (book.IsAvailable && Model.Readers.Count > 0)
+                        {
+                            <form asp-action="Borrow" method="post" class="d-flex gap-2 mb-2">
+                                <input type="hidden" name="bookId" value="@book.Id" />
+
+                                <select name="readerId" class="form-select" aria-label="Vali lugeja" required>
+                                    <option value="">Vali lugeja</option>
+                                    @foreach (var reader in Model.Readers)
+                                    {
+                                        <option value="@reader.Id">@reader.FullName (@reader.Email)</option>
+                                    }
+                                </select>
+
+                                <button type="submit" class="btn btn-success">Laenuta</button>
+                            </form>
+                        }
+                        else if (book.IsAvailable)
+                        {
+                            <p class="text-muted mb-2">Laenutamiseks lisa esmalt lugeja.</p>
+                        }
+
+                        @* Enne kustutamist küsime kasutajalt kinnitust. *@
+                        <form asp-action="Delete" method="post"
+                              onsubmit="return confirm('Kas soovid selle raamatu kustutada?');">
+                            <input type="hidden" name="bookId" value="@book.Id" />
+                            <button type="submit" class="btn btn-outline-danger">Kustuta</button>
+                        </form>
+                    </td>
                 </tr>
             }
         </tbody>
     </table>
 }
+
+<h2 class="mt-4">Lisa lugeja</h2>
+
+@* Vorm saadab uue lugeja nime ja e-posti AddReader-meetodile. *@
+<form asp-action="AddReader" method="post" class="mb-4">
+    <div class="mb-3">
+        <label for="fullName" class="form-label">Lugeja nimi</label>
+        <input id="fullName" name="fullName" type="text"
+               class="form-control" required />
+    </div>
+
+    <div class="mb-3">
+        <label for="email" class="form-label">E-post</label>
+        <input id="email" name="email" type="email"
+               class="form-control" required />
+    </div>
+
+    <button type="submit" class="btn btn-primary">Lisa lugeja</button>
+</form>
 
 <h2 class="mt-4">Lugeja laenutused</h2>
 
@@ -119,6 +184,7 @@ else
                     <th>Raamat</th>
                     <th>Laenutamise kuupäev</th>
                     <th>Tagastamise kuupäev</th>
+                    <th>Tegevus</th>
                 </tr>
             </thead>
             <tbody>
@@ -131,7 +197,20 @@ else
 
                         @* Kui tagastamise kuupäev puudub, kuvame „Tagastamata“. *@
                         <td>@(loan.ReturnDate?.ToString("dd.MM.yyyy") ?? "Tagastamata")</td>
+
+                        <td>
+                            @* Nupp on nähtav seni, kuni tagastamise kuupäev puudub. *@
+                            @if (loan.ReturnDate == null)
+                            {
+                                <form asp-action="ReturnLoan" method="post">
+                                    <input type="hidden" name="loanId" value="@loan.Id" />
+                                    <input type="hidden" name="readerId" value="@loan.ReaderId" />
+                                    <button type="submit" class="btn btn-outline-success">Tagasta</button>
+                                </form>
+                            }
+                        </td>
                     </tr>
+
                 }
             </tbody>
         </table>
