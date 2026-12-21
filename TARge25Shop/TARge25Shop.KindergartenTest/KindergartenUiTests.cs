@@ -57,6 +57,39 @@ public class KindergartenUiTests : IDisposable
             By.CssSelector($"main tbody a[href$='/{id}']")));
     }
 
+    /// <summary>
+    /// Kontrollib, et rühma karu 1 detailvaates kuvatakse õpetaja mari
+    /// kuigi nimekirjas on ka rühm karu 10 õpetajaga kati
+    /// </summary>
+    [Fact]
+    public void SimilarNamesOpenCorrectGroup()
+    {
+        _browser.Navigate().GoToUrl(ListUrl);
+
+        Assert.Null(FindRow("Karu 1"));
+        Assert.Null(FindRow("Karu 10"));
+
+        CreateGroup("Karu 10", "Kati");
+        CreateGroup("Karu 1", "Mari");
+
+        try
+        {
+            AssertRow("Karu 10", "12", "Metsatark", "Kati");
+            AssertRow("Karu 1", "12", "Metsatark", "Mari");
+
+            OpenGroupPage("Karu 1", "Details");
+
+            Assert.Equal("Karu 1", DetailsValue("Group name"));
+            Assert.Equal("Mari", DetailsValue("Teacher name"));
+        }
+        finally
+        {
+            _browser.Navigate().GoToUrl(ListUrl);
+            DeleteGroup("Karu 1", "Mari");
+            DeleteGroup("Karu 10", "Kati");
+        }
+    }
+
     private string DetailsValue(string label) =>
         _browser.FindElement(By.XPath(
             $"//main//dt[normalize-space(.)='{label}']/following-sibling::dd[1]")).Text;
