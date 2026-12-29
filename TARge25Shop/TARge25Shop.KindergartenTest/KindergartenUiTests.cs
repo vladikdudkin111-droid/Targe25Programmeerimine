@@ -1,6 +1,7 @@
 ﻿using OpenQA.Selenium;
 using OpenQA.Selenium.Chrome;
 using Xunit;
+using OpenQA.Selenium.Support.UI;
 
 namespace TARge25Shop.KindergartenTest;
 
@@ -69,11 +70,11 @@ public class KindergartenUiTests : IDisposable
         Assert.Null(FindRow("Karu 1"));
         Assert.Null(FindRow("Karu 10"));
 
-        CreateGroup("Karu 10", "Kati");
-        CreateGroup("Karu 1", "Mari");
-
         try
         {
+            CreateGroup("Karu 10", "Kati");
+            CreateGroup("Karu 1", "Mari");
+
             AssertRow("Karu 10", "12", "Metsatark", "Kati");
             AssertRow("Karu 1", "12", "Metsatark", "Mari");
 
@@ -87,6 +88,50 @@ public class KindergartenUiTests : IDisposable
             _browser.Navigate().GoToUrl(ListUrl);
             DeleteGroup("Karu 1", "Mari");
             DeleteGroup("Karu 10", "Kati");
+        }
+    }
+
+    /// <summary>
+    /// Muudab õpetaja nime ja lahkub vormilt salvestamata
+    /// rühma uuesti avamisel peab õpetaja nimi olema endiselt mari
+    /// </summary>
+    [Fact]
+    public void CancelUpdateKeepsOriginalTeacher()
+    {
+        string name = "Siilid";
+
+        _browser.Navigate().GoToUrl(ListUrl);
+        Assert.Null(FindRow(name));
+
+        try
+        {
+            CreateGroup(name, "Mari");
+
+            OpenGroupPage(name, "Update");
+
+            var id = Field("Id").GetDomProperty("value");
+
+            Assert.Equal("Mari", Field("TeacherName").GetDomProperty("value"));
+
+            Fill("TeacherName", "Kati");
+
+            Assert.Equal("Kati", Field("TeacherName").GetDomProperty("value"));
+
+            ClickLink("Back to list");
+
+            _browser.Navigate().Refresh();
+
+            AssertRow(name, "12", "Metsatark", "Mari");
+
+            OpenGroupPage(name, "Details");
+
+            Assert.Equal(id, DetailsValue("Id"));
+            Assert.Equal("Mari", DetailsValue("Teacher name"));
+        }
+        finally
+        {
+            _browser.Navigate().GoToUrl(ListUrl);
+            DeleteGroup(name);
         }
     }
 
@@ -105,16 +150,8 @@ public class KindergartenUiTests : IDisposable
         OpenCreateForm();
         FillForm(name, "12", "Metsatark", teacher);
         SubmitForm();
-        var tables = _browser.FindElements(By.CssSelector("main table"));
-        var errors = _browser.FindElements(
-                By.CssSelector("main .field-validation-error, main .validation-summary-errors"))
-            .Select(element => element.Text)
-            .Where(message => !string.IsNullOrWhiteSpace(message));
 
-        Assert.True(
-            tables.Count > 0,
-            $"Pärast salvestamist ei avanenud rühmade nimekiri. URL: {_browser.Url}. " +
-            $"Vormi vead: {string.Join(" | ", errors)}");
+        AssertRow(name, "12", "Metsatark", teacher);
     }
 
     private void FillForm(string name, string count, string kindergarten, string teacher)
@@ -142,8 +179,18 @@ public class KindergartenUiTests : IDisposable
     private void ClickLink(string text) =>
         _browser.FindElement(By.LinkText(text)).Click();
 
-    private void SubmitForm() =>
-        _browser.FindElement(By.CssSelector("main form button[type='submit']")).Click();
+    private void SubmitForm()
+    {
+        _browser.FindElement(
+            By.CssSelector("main form button[type='submit']")).Click();
+
+        var wait = new WebDriverWait(_browser, TimeSpan.FromSeconds(5));
+
+        var result = wait.Until(d => d.FindElement(By.CssSelector(
+            "main table, main .field-validation-error, main .validation-summary-errors")));
+
+        Assert.True(result.TagName == "table", $"Vormi viga: {result.Text}");
+    }
 
     private IWebElement? FindRow(string name, string? teacher = null)
     {
@@ -177,6 +224,8 @@ public class KindergartenUiTests : IDisposable
 
     private void DeleteGroup(string name, string? teacher = null)
     {
+        if (FindRow(name, teacher) == null) return;
+
         OpenGroupPage(name, "Delete", teacher);
         SubmitForm();
     }
